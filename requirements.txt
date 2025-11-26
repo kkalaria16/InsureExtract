@@ -1,0 +1,11 @@
+flask
+flask_sqlalchemy
+werkzeug
+python-dotenv
+openai
+pandas
+PyPDF2
+python-docx
+pytz
+tenacity
+httpx

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Field Set - {{ field_set.name }}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <h2 class="text-2xl font-bold my-6">Edit Field Set: {{ field_set.name }}</h2>
+    <div class="card p-6">
+        {% if running_jobs > 0 %}
+        <div class="mb-4 p-4 bg-yellow-50 border-l-4 border-yellow-400 text-yellow-700" role="alert">
+            <p><strong class="font-bold">Editing Disabled:</strong> A batch job is currently processing. Please wait for it to complete before making changes.</p>
+        </div>
+        {% endif %}
+        <form method="POST" class="space-y-6">
+            <div>
+                <label for="name" class="block text-sm font-medium text-gray-700">Field Set Name</label>
+                <input type="text" name="name" id="name" value="{{ field_set.name }}" 
+                       class="mt-1 w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none shadow-sm {% if running_jobs > 0 %}bg-gray-100 cursor-not-allowed{% endif %}" 
+                       required {% if running_jobs > 0 %}disabled{% endif %}>
+            </div>
+            <div>
+                <label for="fields" class="block text-sm font-medium text-gray-700">Fields (one per line, format: Name: Description)</label>
+                <textarea name="fields" id="fields" rows="10" 
+                          class="mt-1 w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none shadow-sm font-mono text-sm {% if running_jobs > 0 %}bg-gray-100 cursor-not-allowed{% endif %}" 
+                          required {% if running_jobs > 0 %}disabled{% endif %}>{{ fields_text }}</textarea>
+                <p class="mt-2 text-xs text-gray-500">Example: <br><span class="font-mono">Policy Number: Unique identifier for the policy</span><br><span class="font-mono">Effective Date: The date the policy becomes active</span></p>
+            </div>
+            <div class="flex space-x-4 pt-2">
+                <button type="submit" class="btn-primary py-2 px-6 rounded-lg {% if running_jobs > 0 %}bg-gray-400 hover:bg-gray-400 cursor-not-allowed{% endif %}" 
+                        {% if running_jobs > 0 %}disabled{% endif %}>Update Field Set</button>
+                <button type="button" onclick="window.location.href='{{ url_for('field_sets') }}';" class="bg-gray-500 text-white py-2 px-6 rounded-lg hover:bg-gray-600 transition ease-in-out duration-150">Back to Field Sets</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

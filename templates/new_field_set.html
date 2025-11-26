@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}New Field Set{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto">
+    <h2 class="text-2xl font-bold my-6">Create New Field Set</h2>
+    <div class="card p-6">
+        <form method="POST" class="space-y-6">
+            <div>
+                <label for="name" class="block text-sm font-medium text-gray-700">Field Set Name</label>
+                <input type="text" id="name" name="name" class="mt-1 w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none shadow-sm" required>
+            </div>
+            <div>
+                <label for="fields" class="block text-sm font-medium text-gray-700">Fields (one per line, format: Name: Description)</label>
+                <textarea id="fields" name="fields" rows="10" class="mt-1 w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none shadow-sm font-mono text-sm" required placeholder="Example:&#10;Policy Number: The unique ID for the insurance policy&#10;Insured Name: Full name of the policyholder&#10;Start Date: Date the policy coverage begins (YYYY-MM-DD)"></textarea>
+                <p class="mt-2 text-xs text-gray-500">
+                    Enter each field on a new line. Use a colon (`:`) to separate the field name from its description.
+                    <br>The description helps the AI understand what to look for.
+                </p>
+            </div>
+            <div class="flex space-x-4 pt-2">
+                <button type="submit" class="btn-primary py-2 px-6 rounded-lg">Create Field Set</button>
+                <button type="button" onclick="window.location.href='{{ url_for('field_sets') }}';" class="bg-gray-500 text-white py-2 px-6 rounded-lg hover:bg-gray-600 transition ease-in-out duration-150">Back to Field Sets</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

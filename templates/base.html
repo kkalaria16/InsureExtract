@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{% endblock %} - InsureExtract</title>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/handsontable@13.0.0/dist/handsontable.full.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/handsontable@13.0.0/dist/handsontable.full.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #d4e1d8cd;
+            color: #1A2027;
+            font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+        }
+
+        .card {
+            background-color: white;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border-radius: 0.5rem;
+            border: 1px solid #DBEAFE;
+        }
+
+        .btn-primary {
+            background-color: #a3605a;
+            color: white;
+            transition: background-color 0.2s ease;
+        }
+
+        .btn-primary:hover {
+            background-color: #78a085;
+        }
+
+        .btn-secondary {
+            background-color: #78a085;
+            color: white;
+            transition: background-color 0.2s ease;
+        }
+
+        .btn-secondary:hover {
+            background-color: #a3605a;
+        }
+
+        h2 {
+            color: #723633;
+        }
+
+        table {
+            font-family: inherit;
+        }
+    </style>
+</head>
+
+<body class="font-sans">
+    <input type="hidden" id="client-timezone">
+
+    <nav class="bg-[#ebcbc8c2] shadow-md">
+        <div class="w-full px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-24">
+                <div class="flex">
+                    <div class="flex-shrink-0 flex items-center">
+                        <img src="{{ url_for('static', filename='stickmanpdf.png')}}" alt="InsureExtract Logo"
+                            class="h-24 w-auto mr-2">
+                        <h1 class="text-3xl font-bold text-[#723633]">InsureExtract</h1>
+                    </div>
+                </div>
+<div class="flex items-center gap-8">
+    <a href="{{ url_for('dashboard') }}" class="text-[#a3605a] font-bold hover:text-[#78a085] text-lg px-6 py-3 transition">
+        Dashboard
+    </a>
+    <a href="{{ url_for('run_job') }}" class="text-[#a3605a] font-bold hover:text-[#78a085] text-lg px-6 py-3 transition">
+        Run Job
+    </a>
+    <a href="{{ url_for('field_sets') }}" class="text-[#a3605a] font-bold hover:text-[#78a085] text-lg px-6 py-3 transition">
+        Field Sets
+    </a>
+</div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="py-10">
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            {% for category, message in messages %}
+            <div class="mt-4 mx-auto max-w-2xl bg-{{ 'green' if category == 'success' else ('red' if category == 'error' else 'yellow') }}-100 border-{{ 'green' if category == 'success' else ('red' if category == 'error' else 'yellow') }}-400 text-{{ 'green' if category == 'success' else ('red' if category == 'error' else 'yellow') }}-700 px-4 py-3 rounded relative"
+                role="alert">
+                <span class="block sm:inline">{{ message }}</span>
+            </div>
+            {% endfor %}
+            {% endif %}
+            {% endwith %}
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <script>
+        let notificationAudio;
+
+        function playNotificationSound() {
+            if (!notificationAudio) {
+                notificationAudio = new Audio("{{ url_for('static', filename='notif.mp3') }}");
+                notificationAudio.volume = 0.5;
+            }
+            if (!notificationAudio.paused) {
+                notificationAudio.pause();
+                notificationAudio.currentTime = 0;
+            }
+            notificationAudio.play().catch(error => console.error('Error playing notification sound:', error));
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const PROCESSING_JOBS_KEY = 'insureExtractProcessingJobIds';
+            let polledJobStatuses = JSON.parse(sessionStorage.getItem(PROCESSING_JOBS_KEY + '_statuses') || '{}');
+            let globalPollInterval;
+
+            function getProcessingJobIds() {
+                const stored = sessionStorage.getItem(PROCESSING_JOBS_KEY);
+                return stored ? new Set(JSON.parse(stored)) : new Set();
+            }
+
+            function updateProcessingJobIds(idsSet) {
+                sessionStorage.setItem(PROCESSING_JOBS_KEY, JSON.stringify(Array.from(idsSet)));
+                sessionStorage.setItem(PROCESSING_JOBS_KEY + '_statuses', JSON.stringify(polledJobStatuses));
+            }
+
+            function checkGlobalJobStatus() {
+                let processingJobIds = getProcessingJobIds();
+                if (processingJobIds.size === 0) {
+                    if (globalPollInterval) clearInterval(globalPollInterval);
+                    globalPollInterval = null;
+                    return;
+                }
+
+                processingJobIds.forEach(batchId => {
+                    fetch(`/batch_status/${batchId}`)
+                        .then(response => {
+                            if (!response.ok) {
+                                console.error(`Error checking status for ${batchId}: HTTP ${response.status}`);
+                                if (response.status === 404) {
+                                    processingJobIds.delete(batchId);
+                                    delete polledJobStatuses[batchId];
+                                    updateProcessingJobIds(processingJobIds);
+                                }
+                                return null;
+                            }
+                            return response.json();
+                        })
+                        .then(data => {
+                            if (!data || data.error) {
+                                if (data && data.error !== 'Batch job not found') {
+                                    console.error(`Error in status data for ${batchId}:`, data ? data.error : 'No data');
+                                }
+                                if (data && data.error === 'Batch job not found') {
+                                    processingJobIds.delete(batchId);
+                                    delete polledJobStatuses[batchId];
+                                    updateProcessingJobIds(processingJobIds);
+                                }
+                                return;
+                            }
+
+                            const previousStatus = polledJobStatuses[batchId];
+                            polledJobStatuses[batchId] = data.status;
+
+                            if (data.status === 'Processed' && previousStatus !== 'Processed' && previousStatus === 'Processing') {
+                                if (!window.location.pathname.includes(`/batch_results/${batchId}`)) {
+                                    console.log(`Global notification for job ${batchId} completion.`);
+                                    playNotificationSound();
+                                }
+                                const statusElementOnDashboard = document.getElementById(`status-${batchId}`);
+                                if (statusElementOnDashboard) {
+                                    statusElementOnDashboard.textContent = data.status;
+                                    statusElementOnDashboard.className = `inline-block px-2 py-1 text-xs font-semibold rounded bg-green-100 text-green-800`;
+                                }
+                                processingJobIds.delete(batchId);
+                            } else if (data.status === 'Failed' && previousStatus !== 'Failed' && previousStatus === 'Processing') {
+                                const statusElementOnDashboard = document.getElementById(`status-${batchId}`);
+                                if (statusElementOnDashboard) {
+                                    statusElementOnDashboard.textContent = data.status;
+                                    statusElementOnDashboard.className = `inline-block px-2 py-1 text-xs font-semibold rounded bg-red-100 text-red-800`;
+                                }
+                                processingJobIds.delete(batchId);
+                            } else if (data.status !== 'Processing' && data.status !== 'Pending' && previousStatus === 'Processing') {
+                                processingJobIds.delete(batchId);
+                            }
+                            updateProcessingJobIds(processingJobIds);
+                        })
+                        .catch(error => {
+                            console.error('Global status check fetch failed for job ' + batchId + ':', error);
+                        });
+                });
+            }
+
+            if (getProcessingJobIds().size > 0) {
+                globalPollInterval = setInterval(checkGlobalJobStatus, 10000);
+                checkGlobalJobStatus();
+            }
+
+            window.addEventListener('newJobStarted', function () {
+                if (!globalPollInterval && getProcessingJobIds().size > 0) {
+                    console.log("Global poller started due to new job.");
+                    globalPollInterval = setInterval(checkGlobalJobStatus, 10000);
+                    checkGlobalJobStatus();
+                }
+            });
+
+            function convertUTCDatesToLocal() {
+                document.querySelectorAll('[data-utc]').forEach(el => {
+                    try {
+                        const utcTimestamp = el.dataset.utc;
+                        const dateStr = utcTimestamp.endsWith('Z') ? utcTimestamp : utcTimestamp + 'Z';
+                        const utcDate = new Date(dateStr);
+                        if (!isNaN(utcDate)) {
+                            el.textContent = utcDate.toLocaleString(navigator.language, {
+                                year: 'numeric', month: 'short', day: 'numeric',
+                                hour: 'numeric', minute: '2-digit', hour12: true
+                            });
+                        } else {
+                            console.warn('Invalid date string for UTC conversion:', el.dataset.utc, "Used:", dateStr);
+                        }
+                    } catch (e) {
+                        console.error('Error converting UTC date:', e, "for element:", el);
+                    }
+                });
+            }
+
+            convertUTCDatesToLocal();
+        });
+    </script>
+</body>
+
+</html>

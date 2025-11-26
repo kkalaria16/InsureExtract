@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+
+{% block title %}Batch Results - {{ batch_job.name }}{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto">
+    <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold">Batch Results: {{ batch_job.name }}</h2>
+        <button onclick="window.location.href='{{ url_for('dashboard') }}';"
+            class="bg-[#78a085] text-white py-2 px-6 rounded-lg hover:bg-[#a3605a] transition ease-in-out duration-150">Back
+            to Dashboard</button>
+    </div>
+
+    <div class="card p-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-4 mb-8 text-sm">
+            <div>
+                <p class="font-semibold text-gray-700">Created At:</p>
+                <p data-utc="{{ batch_job.created_at.isoformat() }}Z">{{ batch_job.created_at.strftime('%Y-%m-%d
+                    %H:%M:%S UTC') }}</p>
+            </div>
+            <div>
+                <p class="font-semibold text-gray-700">Started At:</p>
+                {% if batch_job.start_time %}
+                <p data-utc="{{ batch_job.start_time.isoformat() }}Z">{{ batch_job.start_time.strftime('%Y-%m-%d
+                    %H:%M:%S UTC') }}</p>
+                {% else %}
+                <p class="text-gray-500">N/A</p>
+                {% endif %}
+            </div>
+            <div>
+                <p class="font-semibold text-gray-700">Status:</p>
+                <p>
+                    <span id="batch-status" class="inline-block px-2 py-1 text-xs font-semibold rounded 
+                        {% if batch_job.status == 'Processed' %}bg-green-100 text-green-800
+                        {% elif batch_job.status == 'Processing' %}bg-yellow-100 text-yellow-800
+                        {% else %}bg-red-100 text-red-800{% endif %}">
+                        {{ batch_job.status }}
+                    </span>
+                </p>
+            </div>
+            <div>
+                <p class="font-semibold text-gray-700">Completed At:</p>
+                {% if batch_job.end_time %}
+                <p data-utc="{{ batch_job.end_time.isoformat() }}Z">{{ batch_job.end_time.strftime('%Y-%m-%d %H:%M:%S
+                    UTC') }}</p>
+                {% else %}
+                <p class="text-gray-500">N/A</p>
+                {% endif %}
+            </div>
+            <div>
+                <p class="font-semibold text-gray-700">Time Taken:</p>
+                {% if batch_job.end_time and batch_job.start_time %}
+                <p>{{ ((batch_job.end_time - batch_job.start_time).total_seconds()) | round(2) }} seconds</p>
+                {% else %}
+                <p class="text-gray-500">N/A</p>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if batch_job.status == 'Processing' %}
+        <div class="text-center py-8">
+            <div class="inline-block animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-blue-600"></div>
+            <p class="mt-3 text-gray-600 text-lg">Processing documents... Please wait.</p>
+            <p class="text-sm text-gray-500">This page will automatically update when complete.</p>
+        </div>
+        {% elif batch_job.status == 'Processed' %}
+        {% if extracted_data and extracted_data | length > 0 %}
+        <div id="data-table-container" class="mt-4">
+            <div id="data-table" class="handsontable-container"></div>
+        </div>
+        <div class="mt-6 flex space-x-4">
+            <button id="edit-btn" class="btn-primary py-2 px-6 rounded-lg">Edit Data</button>
+            <button id="save-btn" class="btn-primary py-2 px-6 rounded-lg hidden">Save Changes</button>
+            <button id="export-btn" class="btn-primary py-2 px-6 rounded-lg">Export to CSV</button>
+        </div>
+        <div id="save-feedback" class="mt-4"></div>
+        {% else %}
+        <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mt-4">
+            <div class="flex">
+                <div class="flex-shrink-0">
+                    <svg class="h-5 w-5 text-yellow-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"
+                        fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd"
+                            d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.332-.214 3.031-1.742 3.031H4.42c-1.528 0-2.492-1.699-1.743-3.031l5.58-9.92zM10 13a1 1 0 110-2 1 1 0 010 2zm-1.75-4.5a1.75 1.75 0 00-3.5 0v.257c0 .93.487 1.794 1.263 2.289V12.5a.75.75 0 001.5 0v-1.664A2.005 2.005 0 0010 8.75a.75.75 0 00-1.5 0v.25a.25.25 0 01-.5 0V8.5z"
+                            clip-rule="evenodd" />
+                    </svg>
+                </div>
+                <div class="ml-3">
+                    <p class="text-sm text-yellow-700">
+                        No data could be extracted for this batch, or the documents did not contain the requested
+                        fields.
+                        <span class="font-medium">You may want to verify the PDF contents or check application
+                            logs.</span>
+                    </p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        {% elif batch_job.status == 'Failed' %}
+        <div class="bg-red-50 border-l-4 border-red-400 p-4">
+            <div class="flex">
+                <div class="flex-shrink-0">
+                    <svg class="h-5 w-5 text-red-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"
+                        fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd"
+                            d="M10 18a8 8 0 100-16 8 8 0 000 16zm0-2a6 6 0 100-12 6 6 0 000 12zm-1-5a1 1 0 011-1h.01a1 1 0 110 2H10a1 1 0 01-1-1zm0-3a1 1 0 011-1h.01a1 1 0 110 2H10a1 1 0 01-1-1z"
+                            clip-rule="evenodd" />
+                    </svg>
+                </div>
+                <div class="ml-3">
+                    <p class="text-sm text-red-700">
+                        Processing failed for this batch.
+                        <span class="font-medium">Please check the application logs for detailed error
+                            information.</span>
+                    </p>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <p class="text-gray-600">This batch is in an unexpected state: {{ batch_job.status }}. Please check logs.</p>
+        {% endif %}
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/handsontable@12.1.2/dist/handsontable.full.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/handsontable@12.1.2/dist/handsontable.full.min.css">
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const batchId = "{{ batch_job.id }}";
+        const statusElement = document.getElementById('batch-status');
+        const initialStatus = "{{ batch_job.status }}";
+        let pollInterval;
+
+        if (initialStatus === 'Processing') {
+            pollInterval = setInterval(() => {
+                fetch(`/batch_status/${batchId}`)
+                    .then(response => {
+                        if (!response.ok) {
+                            console.error(`Batch Results: HTTP error ${response.status} for job ${batchId}`);
+                            clearInterval(pollInterval);
+                            return null;
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        if (!data || data.error) {
+                            console.error(`Batch Results: Error fetching status for ${batchId}:`, data ? data.error : 'No data');
+                            clearInterval(pollInterval);
+                            return;
+                        }
+                        if (data.status !== 'Processing') {
+                            clearInterval(pollInterval);
+                            if (statusElement) {
+                                statusElement.textContent = data.status;
+                                let newClass = '';
+                                if (data.status === 'Processed') newClass = 'bg-green-100 text-green-800';
+                                else if (data.status === 'Failed') newClass = 'bg-red-100 text-red-800';
+                                else newClass = 'bg-gray-100 text-gray-800';
+                                statusElement.className = `inline-block px-2 py-1 text-xs font-semibold rounded ${newClass}`;
+                            }
+                            if (data.status === 'Processed') {
+                                setTimeout(() => location.reload(), 700);
+                            }
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Batch Results: Status check fetch failed:', error);
+                        clearInterval(pollInterval);
+                    });
+            }, 3000);
+        } else if (initialStatus === 'Processed') {
+            const fieldsFromServer = JSON.parse('{{ batch_job.fields | tojson | safe }}');
+            const extractedDataFromServer = JSON.parse('{{ extracted_data | tojson | safe }}');
+
+            if (!extractedDataFromServer || extractedDataFromServer.length === 0) {
+                console.warn('No extracted data available for batch ' + batchId + ' on page load (status Processed).');
+                return;
+            }
+
+            const container = document.getElementById('data-table');
+            if (!container) {
+                console.error('Data table container #data-table not found.');
+                return;
+            }
+
+            const columnsConfig = [
+                {
+                    data: 'document',
+                    title: 'Document',
+                    renderer: function (instance, td, row, col, prop, value, cellProperties) {
+                        const escapedValue = Handsontable.helper.stringify(value);
+                        td.innerHTML = `<a href="/Uploads/${encodeURIComponent(escapedValue)}" target="_blank" class="text-blue-600 hover:underline">${escapedValue}</a>`;
+                    },
+                    readOnly: true,
+                    className: "htDimmed font-medium"
+                },
+                ...fieldsFromServer.map(field => ({
+                    data: field.name,
+                    title: field.name,
+                    editor: false,
+                    wordWrap: true,
+                }))
+            ];
+
+            const hotSettings = {
+                data: extractedDataFromServer,
+                columns: columnsConfig,
+                rowHeaders: true,
+                colHeaders: true,
+                stretchH: 'all',
+                width: '100%',
+                height: 'auto',
+                licenseKey: 'non-commercial-and-evaluation',
+                manualColumnResize: true,
+                manualRowResize: true,
+                dropdownMenu: ['filter_by_condition', 'filter_action_bar', 'filter_by_value'],
+                filters: true,
+                columnSorting: true,
+                contextMenu: true,
+                className: "htMiddle",
+                renderAllRows: false,
+                viewportColumnRenderingOffset: 20,
+                viewportRowRenderingOffset: 50,
+                search: true,
+                afterGetColHeader: function (col, TH) {
+                    TH.style.fontWeight = 'bold';
+                },
+            };
+
+            const hot = new Handsontable(container, hotSettings);
+
+            const editBtn = document.getElementById('edit-btn');
+            const saveBtn = document.getElementById('save-btn');
+            const exportBtn = document.getElementById('export-btn');
+            const saveFeedbackDiv = document.getElementById('save-feedback');
+
+            if (editBtn) {
+                editBtn.addEventListener('click', () => {
+                    hot.updateSettings({
+                        columns: hot.getSettings().columns.map(col => ({
+                            ...col,
+                            editor: col.data === 'document' ? false : 'text'
+                        }))
+                    });
+                    editBtn.classList.add('hidden');
+                    saveBtn.classList.remove('hidden');
+                    hot.render();
+                });
+            }
+
+            if (saveBtn) {
+                saveBtn.addEventListener('click', () => {
+                    const currentData = hot.getSourceDataArray();
+                    fetch(`/batch/${batchId}/save_data`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ data: hot.getSourceData() })
+                    })
+                        .then(response => response.json())
+                        .then(saveResponse => {
+                            let feedbackClass = 'bg-red-100 border-red-400 text-red-700';
+                            let feedbackMessage = 'Failed to save changes: ' + (saveResponse.error || 'Unknown error');
+
+                            if (saveResponse.status === 'success') {
+                                hot.updateSettings({
+                                    columns: hot.getSettings().columns.map(col => ({
+                                        ...col,
+                                        editor: false
+                                    }))
+                                });
+                                editBtn.classList.remove('hidden');
+                                saveBtn.classList.add('hidden');
+                                hot.render();
+                                feedbackClass = 'bg-green-100 border-green-400 text-green-700';
+                                feedbackMessage = 'Changes saved successfully!';
+                            }
+
+                            if (saveFeedbackDiv) {
+                                saveFeedbackDiv.innerHTML = `<div class="${feedbackClass} px-4 py-3 rounded relative" role="alert">${feedbackMessage}</div>`;
+                                setTimeout(() => { if (saveFeedbackDiv) saveFeedbackDiv.innerHTML = ''; }, 3000);
+                            } else {
+                                alert(feedbackMessage);
+                            }
+                        })
+                        .catch(error => {
+                            console.error('Save failed:', error);
+                            if (saveFeedbackDiv) {
+                                saveFeedbackDiv.innerHTML = `<div class="bg-red-100 border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">Error saving. See console.</div>`;
+                                setTimeout(() => { if (saveFeedbackDiv) saveFeedbackDiv.innerHTML = ''; }, 3000);
+                            } else {
+                                alert('Error saving changes. See console for details.');
+                            }
+                        });
+                });
+            }
+
+            if (exportBtn) {
+                exportBtn.addEventListener('click', () => {
+                    try {
+                        const exportPlugin = hot.getPlugin('exportFile');
+                        exportPlugin.downloadFile('csv', {
+                            filename: `InsureExtract_Batch_${batch_job.name.replace(/[^a-z0-9]/gi, '_')}_${batchId.substring(0, 8)}`,
+                            bom: true,
+                            columnHeaders: true,
+                            exportHiddenRows: false,
+                            exportHiddenColumns: true,
+                            mimeType: 'text/csv;charset=utf-8;'
+                        });
+                    } catch (e) {
+                        console.error("Export failed:", e);
+                        alert("Could not export data. Handsontable export plugin might not be available or an error occurred.");
+                    }
+                });
+            }
+        }
+    });
+</script>
+{% endblock %}
